@@ -1,0 +1,1940 @@
+<!DOCTYPE html>
+<html lang="th" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจัดเวรพยาบาล รพ.กองบิน บน.23 - ER & IPD (Ward)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Sarabun for Thai Professional look -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght=300;400;500;600;700&family=Sarabun:wght=300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Sarabun', 'Inter', sans-serif;
+        }
+        /* Hidden by default on screen */
+        .print-layout {
+            display: none;
+        }
+        
+        /* กำหนดขนาดหน้ากระดาษแนวตั้งและแนวนอนสำหรับสั่งพิมพ์ */
+        @page landscape-page {
+            size: landscape;
+            margin: 5mm 5mm 5mm 5mm; /* บีบระยะขอบเหลือ 5mm เพื่อพิมพ์ตารางเวร 30 วันให้พอดีในหน้าเดียว */
+        }
+        @page portrait-page {
+            size: portrait;
+            margin: 8mm 8mm 8mm 8mm; /* บีบระยะขอบแนวตั้งสำหรับใบสรุปยอดเงิน */
+        }
+
+        /* Custom print styling to ensure beautiful schedule and budget sheets */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            .print-layout {
+                display: none !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+                background-color: white !important;
+                color: black !important;
+            }
+            
+            /* สลับแนวกระดาษอัตโนมัติตามแท็บที่เลือก */
+            body.print-active-schedule {
+                page: landscape-page;
+            }
+            body.print-active-compensation {
+                page: portrait-page;
+            }
+            
+            body.print-active-schedule #printLayout_schedule {
+                display: block !important;
+            }
+            body.print-active-compensation #printLayout_compensation {
+                display: block !important;
+            }
+            
+            /* บีบขนาดตารางและฟอนต์เป็นพิเศษเพื่อให้ลงหน้าเดียวได้พอดี */
+            table {
+                font-size: 9px !important; /* ปรับขนาดฟอนต์ของตารางสำหรับการพิมพ์ */
+                border-collapse: collapse !important;
+                width: 100% !important;
+                margin-top: 4px !important;
+            }
+            th, td {
+                padding: 2px 3px !important; /* บีบระยะห่างเซลล์ให้แคบที่สุด */
+                line-height: 1.1 !important;
+                border: 1px solid #475569 !important; /* ขอบตารางเข้มขึ้นให้ออกตอนพิมพ์คมชัด */
+            }
+            /* ตกแต่งสีหัวตารางตอนพิมพ์ */
+            th {
+                background-color: #f1f5f9 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            /* ยกเลิกการขึ้นหน้าใหม่แบบไม่ได้ตั้งใจ */
+            .page-break {
+                page-break-before: auto !important;
+                page-break-inside: avoid !important;
+            }
+            tr {
+                page-break-inside: avoid !important;
+                page-break-after: auto !important;
+            }
+        }
+    </style>
+</head>
+<body class="h-full text-slate-800 flex flex-col antialiased">
+
+<script>
+    // Prepopulated Nurse Roster with rates (either 480 or 650 as instructed)
+    let nurses = [
+        { id: "01", rank: "พ.อ.อ.", name: "กิตติพงษ์ ธรรมโหร", active: true, rate: 480 },
+        { id: "02", rank: "พ.อ.อ.", name: "กฤษฎา ชาตะ", active: true, rate: 480 },
+        { id: "03", rank: "น.ต.หญิง", name: "มลธิชา เล้าอรุณ", active: true, rate: 650 },
+        { id: "04", rank: "น.ต.หญิง", name: "ผกามาศ สุขสวัสดิ์", active: true, rate: 650 },
+        { id: "05", rank: "น.ต.หญิง", name: "ธิดารัตน์ ธรรมโหรา", active: true, rate: 650 },
+        { id: "06", rank: "พ.อ.อ.", name: "ธำรงค์ฤทธิ์ ธรรมโหรา", active: true, rate: 480 },
+        { id: "07", rank: "พ.อ.อ.", name: "เดชา สิงห์", active: true, rate: 480 },
+        { id: "08", rank: "พ.อ.อ.", name: "อาทิตย์ จันทะผอง", active: true, rate: 480 },
+        { id: "09", rank: "ร.อ.หญิง", name: "พรปวีณ์ พระธรรม", active: true, rate: 650 },
+        { id: "10", rank: "ร.อ.หญิง", name: "ศนิศรี ชมทอง", active: true, rate: 650 },
+        { id: "11", rank: "พ.อ.อ.", name: "อนุชิต วรรณพราหมณ์", active: true, rate: 480 },
+        { id: "12", rank: "พ.อ.อ.", name: "พิชิตชัย เกียรติภูมิพันธุ์", active: true, rate: 480 },
+        { id: "13", rank: "พ.อ.อ.", name: "ขุนพล ชาวสวน", active: true, rate: 480 },
+        { id: "14", rank: "ร.อ.", name: "วิจิตร์วงษ์สินธุ์", active: true, rate: 650 }
+    ];
+
+    // Current Scheduling Context (Defaults matching S__47489260.jpg: June 2026)
+    let currentYear = 2026;
+    let currentMonth = 5; // June (0-indexed represents June as 5)
+    let holidays = new Set([
+        "2026-06-03", // วันเฉลิมพระชนมพรรษาสมเด็จพระนางเจ้าฯ พระบรมราชินี
+    ]);
+
+    // Leave & Unavailability registry state
+    let exclusions = [
+        { id: "ex-1", nurseId: "02", date: "2026-06-05", shifts: ["morning", "afternoon", "night"], depts: ["er", "ward"], reason: "ราชการ" },
+        { id: "ex-2", nurseId: "05", date: "2026-06-14", shifts: ["morning", "afternoon", "night"], depts: ["er", "ward"], reason: "ลา" }
+    ];
+
+    // Schedule assignments keyed by "YYYY-MM-DD"
+    let scheduleData = {};
+    
+    // Active UI view
+    let activeTab = 'schedule'; // 'schedule', 'nurses', 'exclusions', 'compensation', 'settings'
+    let selectedNurseId = '01'; // For detail compensation panel
+</script>
+
+<div class="min-h-screen flex flex-col bg-slate-100 no-print pb-12 md:pb-0">
+    <!-- Header Navbar -->
+    <header class="bg-gradient-to-r from-blue-800 to-indigo-900 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center space-y-2 sm:space-y-0">
+            <div class="flex items-center space-x-3">
+                <div class="bg-white/10 p-2.5 rounded-xl border border-white/20">
+                    <i class="fa-solid fa-user-nurse text-teal-400 text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-wide">ระบบจัดเวรพยาบาล รพ.กองบิน บน.23</h1>
+                    <p class="text-xs text-blue-200">ห้องฉุกเฉิน (ER) และ หอผู้ป่วยใน (IPD/Ward)</p>
+                </div>
+            </div>
+            <!-- Month/Year Quick Selection -->
+            <div class="flex items-center space-x-2 bg-slate-900/30 px-3 py-1.5 rounded-lg border border-white/10">
+                <button onclick="changeMonth(-1)" class="text-white hover:text-teal-400 px-1.5 py-1 rounded transition"><i class="fa-solid fa-chevron-left"></i></button>
+                <select id="headerMonthSelect" onchange="onMonthYearChange()" class="bg-transparent text-white font-medium focus:outline-none cursor-pointer text-sm">
+                    <option value="0" class="text-slate-800">มกราคม</option>
+                    <option value="1" class="text-slate-800">กุมภาพันธ์</option>
+                    <option value="2" class="text-slate-800">มีนาคม</option>
+                    <option value="3" class="text-slate-800">เมษายน</option>
+                    <option value="4" class="text-slate-800">พฤษภาคม</option>
+                    <option value="5" class="text-slate-800" selected>มิถุนายน</option>
+                    <option value="6" class="text-slate-800">กรกฎาคม</option>
+                    <option value="7" class="text-slate-800">สิงหาคม</option>
+                    <option value="8" class="text-slate-800">กันยายน</option>
+                    <option value="9" class="text-slate-800">ตุลาคม</option>
+                    <option value="10" class="text-slate-800">พฤศจิกายน</option>
+                    <option value="11" class="text-slate-800">ธันวาคม</option>
+                </select>
+                <select id="headerYearSelect" onchange="onMonthYearChange()" class="bg-transparent text-white font-medium focus:outline-none cursor-pointer text-sm">
+                    <option value="2025" class="text-slate-800">พ.ศ. 2568</option>
+                    <option value="2026" class="text-slate-800" selected>พ.ศ. 2569</option>
+                    <option value="2027" class="text-slate-800">พ.ศ. 2570</option>
+                    <option value="2028" class="text-slate-800">พ.ศ. 2571</option>
+                </select>
+                <button onclick="changeMonth(1)" class="text-white hover:text-teal-400 px-1.5 py-1 rounded transition"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 flex flex-col md:flex-row gap-6">
+        <!-- Left Menu Sidebar -->
+        <aside class="w-full md:w-64 shrink-0 flex flex-col space-y-3">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4">
+                <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3 px-2">เมนูการทำงาน</div>
+                <nav class="space-y-1">
+                    <button onclick="switchTab('schedule')" id="tabBtn_schedule" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition duration-150 bg-blue-50 text-blue-700 border border-blue-100 shadow-sm">
+                        <i class="fa-solid fa-calendar-days text-base text-blue-600"></i>
+                        <span>ตารางเวรพยาบาล</span>
+                    </button>
+                    <button onclick="switchTab('nurses')" id="tabBtn_nurses" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition duration-150 text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent">
+                        <i class="fa-solid fa-hospital-user text-base text-slate-500"></i>
+                        <span>รายชื่อพยาบาลเวร</span>
+                    </button>
+                    <button onclick="switchTab('exclusions')" id="tabBtn_exclusions" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition duration-150 text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent relative">
+                        <i class="fa-solid fa-user-slash text-base text-slate-500"></i>
+                        <span>บันทึกงดเข้าเวร</span>
+                        <span id="exclusionCountBadge" class="absolute right-2 top-2.5 bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">0</span>
+                    </button>
+                    <button onclick="switchTab('compensation')" id="tabBtn_compensation" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition duration-150 text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent">
+                        <i class="fa-solid fa-file-invoice-dollar text-base text-slate-500"></i>
+                        <span>จำนวนเวรและค่าตอบแทน</span>
+                    </button>
+                    <button onclick="switchTab('settings')" id="tabBtn_settings" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition duration-150 text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent">
+                        <i class="fa-solid fa-sliders text-base text-slate-500"></i>
+                        <span>ตั้งค่าวันหยุดราชการ</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Stats/Guidelines Panel -->
+            <div class="bg-gradient-to-br from-teal-50 to-emerald-50 rounded-2xl border border-teal-100 p-4 shadow-sm text-xs space-y-3">
+                <div class="flex items-center space-x-2 text-teal-800 font-semibold text-sm">
+                    <i class="fa-solid fa-circle-info text-teal-600"></i>
+                    <span>เงื่อนไขการจัดเวร</span>
+                </div>
+                <div class="space-y-2 text-teal-900">
+                    <div class="flex items-start space-x-1.5">
+                        <span class="text-teal-600 font-bold">•</span>
+                        <span><strong>วันธรรมดา (จ-ศ):</strong> จัดเฉพาะเวรบ่าย และดึก (ไม่มีเวรเช้า)</span>
+                    </div>
+                    <div class="flex items-start space-x-1.5">
+                        <span class="text-teal-600 font-bold">•</span>
+                        <span><strong>เสาร์-อาทิตย์ & วันหยุด:</strong> จัดครบทั้ง เช้า บ่าย และดึก</span>
+                    </div>
+                    <div class="flex items-start space-x-1.5">
+                        <span class="text-teal-600 font-bold">•</span>
+                        <span><strong>ระบบหมุนเวียนเวรตามรายชื่อ:</strong> ระบบจะวนจัดเวรพยาบาล (01-14) เรียงตามคอลัมน์อย่างสม่ำเสมอ</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 min-w-0">
+            <!-- TAB 1: SCHEDULE GRID VIEW -->
+            <div id="tabContent_schedule" class="space-y-4">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-4 mb-4 border-b border-slate-100">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900" id="scheduleTitleText">ตารางเวรพยาบาล ประจำเดือน...</h2>
+                            <p class="text-xs text-slate-500">แสดงผลตารางจัดเวรห้องฉุกเฉินและผู้ป่วยในอย่างละเอียด</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <!-- ควบคุมรหัสเริ่มต้นคิวจัดเวรวนรอบ -->
+                            <div class="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 shadow-sm">
+                                <i class="fa-solid fa-arrow-down-1-9 text-blue-600"></i>
+                                <span>เริ่มรันจากรหัส:</span>
+                                <select id="startNurseSelect" class="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer">
+                                    <!-- Populated dynamically via JS -->
+                                </select>
+                            </div>
+                            <button onclick="autoSchedule()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs px-3.5 py-2.5 rounded-xl shadow-sm hover:shadow transition duration-150 flex items-center space-x-2">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                <span>จัดเวรอัตโนมัติ</span>
+                            </button>
+                            <button onclick="clearSchedule()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-100 font-medium text-xs px-3.5 py-2.5 rounded-xl transition duration-150 flex items-center space-x-2">
+                                <i class="fa-solid fa-trash-can"></i>
+                                <span>ล้างตารางเวร</span>
+                            </button>
+                            <!-- ปุ่มส่งออก Excel ในหน้าตารางเวร -->
+                            <button onclick="exportScheduleToExcel()" class="bg-teal-600 hover:bg-teal-700 text-white font-medium text-xs px-3.5 py-2.5 rounded-xl shadow-sm transition duration-150 flex items-center space-x-2">
+                                <i class="fa-solid fa-file-excel"></i>
+                                <span>ส่งออก Excel</span>
+                            </button>
+                            <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white font-medium text-xs px-3.5 py-2.5 rounded-xl shadow-sm transition duration-150 flex items-center space-x-2">
+                                <i class="fa-solid fa-print"></i>
+                                <span>พิมพ์ตารางเวร</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Filter Options -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 mb-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">ไฮไลท์พยาบาล</label>
+                            <select id="scheduleHighlightSelect" onchange="renderScheduleTable()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                <option value="">--- ไม่แสดงไฮไลท์ ---</option>
+                                <!-- Managed dynamically -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">ค้นหาด่วน (ชื่อ/ยศ/รหัส)</label>
+                            <input type="text" id="scheduleSearchInput" oninput="renderScheduleTable()" placeholder="พิมพ์ชื่อเพื่อค้นหา..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <div class="flex items-end pb-1.5">
+                            <span class="text-xs text-slate-400 italic">💡 คำแนะนำ: รายชื่อที่มีแถบสีแดงหรือติดสถานะลาจะไม่แสดงในช่องจัดเวร</span>
+                        </div>
+                    </div>
+
+                    <!-- Grid Table -->
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="min-w-full divide-y divide-slate-200 text-sm">
+                            <thead>
+                                <tr class="bg-slate-900 text-white font-medium text-xs tracking-wider">
+                                    <th rowspan="2" class="px-3 py-3 border-r border-slate-800 text-center w-[16%]">วันเดือนปี</th>
+                                    <th rowspan="2" class="px-2 py-3 border-r border-slate-800 text-center w-[5%]">จำนวนเวร</th>
+                                    <th colspan="3" class="px-3 py-1.5 border-b border-r border-slate-800 text-center bg-teal-800 text-teal-50 font-bold">แผนกฉุกเฉิน (ER / อุบัติเหตุ)</th>
+                                    <th colspan="3" class="px-3 py-1.5 border-b text-center bg-indigo-800 text-indigo-50 font-bold">หอผู้ป่วยใน (Ward / IPD)</th>
+                                </tr>
+                                <tr class="bg-slate-800 text-white font-medium text-[11px] uppercase">
+                                    <th class="px-3 py-2 border-r border-slate-700 text-center bg-teal-900">เช้า</th>
+                                    <th class="px-3 py-2 border-r border-slate-700 text-center bg-teal-950">บ่าย</th>
+                                    <th class="px-3 py-2 border-r border-slate-700 text-center bg-teal-900/40">ดึก</th>
+                                    <th class="px-3 py-2 border-r border-slate-700 text-center bg-indigo-900">เช้า</th>
+                                    <th class="px-3 py-2 border-r border-slate-700 text-center bg-indigo-950">บ่าย</th>
+                                    <th class="px-3 py-2 text-center bg-indigo-900/40">ดึก</th>
+                                </tr>
+                            </thead>
+                            <tbody id="scheduleTableBody" class="bg-white divide-y divide-slate-200 text-xs">
+                                <!-- Dynamic rendering -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: NURSE MANAGEMENT -->
+            <div id="tabContent_nurses" class="hidden space-y-4">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+                    <div class="flex justify-between items-center pb-4 mb-4 border-b border-slate-100">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">รายชื่อพยาบาลเวร</h2>
+                            <p class="text-xs text-slate-500">จัดการข้อมูลรายชื่อ ยศ ตำแหน่ง และเรตอัตราค่าตอบแทนรายบุคคล (480 หรือ 650 บาท)</p>
+                        </div>
+                        <button onclick="openNurseModal()" class="bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm px-4 py-2 rounded-xl shadow-sm transition duration-150 flex items-center space-x-2">
+                            <i class="fa-solid fa-user-plus"></i>
+                            <span>เพิ่มรายชื่อพยาบาล</span>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="nurseCardsGrid">
+                        <!-- Dynamic nurse cards -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: EXCLUSIONS AND LEAVES -->
+            <div id="tabContent_exclusions" class="hidden space-y-4">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+                    <div class="pb-4 mb-4 border-b border-slate-100">
+                        <h2 class="text-lg font-bold text-slate-900">ระบบลงทะเบียนงดเข้าเวร (ลา / ราชการ / เบิกเงินล่วงเวรโครงการ / รับเสด็จ)</h2>
+                        <p class="text-xs text-slate-500">บันทึกวันและช่วงเวลาที่พยาบาลไม่สะดวกเข้าเวรเพื่อป้องกันไม่ให้ถูกจัดเวรซ้ำซ้อนในระบบ โดยแยกตามแผนกปฏิบัติการ</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Left Form Panel -->
+                        <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/50">
+                            <h3 class="text-sm font-bold text-slate-800 mb-3"><i class="fa-solid fa-user-clock text-blue-600 mr-2"></i>บันทึกการงดเข้าเวร</h3>
+                            
+                            <div class="space-y-4 text-xs">
+                                <div>
+                                    <label class="block font-semibold text-slate-600 mb-1.5">เลือกพยาบาล</label>
+                                    <select id="ex_nurseSelect" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
+                                        <!-- Populated dynamically -->
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block font-semibold text-slate-600 mb-1.5">เลือกวันที่ต้องการงดเวร</label>
+                                    <input type="date" id="ex_dateInput" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
+                                </div>
+
+                                <div>
+                                    <label class="block font-semibold text-slate-600 mb-1.5">ประเภทเหตุผล</label>
+                                    <select id="ex_reasonSelect" onchange="toggleReasonFields()" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
+                                        <option value="ลา">ลาพักผ่อน / ลากิจ / ลาป่วย (งดทั้งวัน)</option>
+                                        <option value="เบิกเงินล่วงเวรโครงการ">เบิกเงินล่วงเวรโครงการ (งดทั้งวัน)</option>
+                                        <option value="ราชการ">ไปราชการภายนอก (งดทั้งวัน)</option>
+                                        <option value="รับเสด็จ">ภารกิจรับเสด็จ (เลือกช่วงเวลา/แผนก)</option>
+                                    </select>
+                                </div>
+
+                                <!-- Granular fields for Shift and Department (Only shown for 'รับเสด็จ') -->
+                                <div id="granularFieldsContainer" class="hidden space-y-4">
+                                    <div>
+                                        <label class="block font-semibold text-slate-600 mb-1.5">ช่วงเวลาที่ต้องการงดเวร</label>
+                                        <div class="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
+                                            <label class="flex items-center space-x-2 text-sm text-slate-700 cursor-pointer">
+                                                <input type="checkbox" id="ex_shift_mrg" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
+                                                <span>เวรเช้า</span>
+                                            </label>
+                                            <label class="flex items-center space-x-2 text-sm text-slate-700 cursor-pointer">
+                                                <input type="checkbox" id="ex_shift_aft" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
+                                                <span>เวรบ่าย</span>
+                                            </label>
+                                            <label class="flex items-center space-x-2 text-sm text-slate-700 cursor-pointer">
+                                                <input type="checkbox" id="ex_shift_ngt" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
+                                                <span>เวรดึก</span>
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label class="block font-semibold text-slate-600 mb-1.5">แผนกหลักที่ต้องการงดเวร</label>
+                                        <div class="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
+                                            <label class="flex items-center space-x-2 text-sm text-slate-700 cursor-pointer">
+                                                <input type="checkbox" id="ex_dept_er" class="w-4 h-4 rounded text-teal-600 focus:ring-teal-500">
+                                                <span>แผนกห้องฉุกเฉิน (ER)</span>
+                                            </label>
+                                            <label class="flex items-center space-x-2 text-sm text-slate-700 cursor-pointer">
+                                                <input type="checkbox" id="ex_dept_ward" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500">
+                                                <span>หอผู้ป่วยใน (Ward)</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="autoExclusionNotice" class="bg-blue-50 border border-blue-100 text-blue-800 p-3.5 rounded-xl space-y-1">
+                                    <div class="font-bold flex items-center gap-1.5 text-xs text-blue-900">
+                                        <i class="fa-solid fa-circle-info text-blue-600 text-sm"></i>
+                                        <span>กำหนดการงดเว้นอัตโนมัติ</span>
+                                    </div>
+                                    <p class="text-[11px] leading-relaxed text-blue-800">เนื่องจากเลือกเหตุผล <strong>ลา, เบิกเงินล่วงเวรโครงการ, หรือราชการ</strong> ระบบจะปลดชื่อพยาบาลท่านนี้ออกจากเวรทุกช่วงเวลา (เช้า บ่าย ดึก) และทุกแผนก (ER / Ward) ในวันนั้นทันทีเพื่อความปลอดภัย</p>
+                                </div>
+
+                                <button onclick="addExclusion()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl shadow-sm transition">
+                                    <i class="fa-solid fa-plus mr-1"></i> บันทึกรายการงดเวร
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Right Exclusions list Table -->
+                        <div class="lg:col-span-2 border border-slate-200 rounded-2xl p-4 bg-white flex flex-col">
+                            <div class="flex justify-between items-center mb-3">
+                                <h3 class="text-sm font-bold text-slate-800">
+                                    <i class="fa-solid fa-list-check text-indigo-600 mr-2"></i>รายการงดเข้าเวรประจำเดือน
+                                </h3>
+                                <span class="text-xs text-slate-400">แสดงผลเฉพาะเดือนที่เลือกด้านบน</span>
+                            </div>
+
+                            <div class="overflow-x-auto border border-slate-100 rounded-xl flex-1">
+                                <table class="min-w-full divide-y divide-slate-200 text-xs">
+                                    <thead class="bg-slate-50">
+                                        <tr>
+                                            <th class="px-3 py-2.5 text-left text-slate-500 font-bold">พยาบาล</th>
+                                            <th class="px-3 py-2.5 text-center text-slate-500 font-bold">วันที่ระบุ</th>
+                                            <th class="px-3 py-2.5 text-center text-slate-500 font-bold">แผนกที่เว้น</th>
+                                            <th class="px-3 py-2.5 text-center text-slate-500 font-bold">ช่วงเวรที่เว้น</th>
+                                            <th class="px-3 py-2.5 text-center text-slate-500 font-bold">เหตุผล</th>
+                                            <th class="px-3 py-2.5 text-center text-slate-500 font-bold">การจัดการ</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="exclusionListTableBody" class="divide-y divide-slate-100 bg-white">
+                                        <!-- Dynamic rendering -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: INDIVIDUAL COMPENSATION DETAILS -->
+            <div id="tabContent_compensation" class="hidden space-y-4">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-4 mb-4 border-b border-slate-100">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">จำนวนเวรและค่าตอบแทนรายบุคคล</h2>
+                            <p class="text-xs text-slate-500">สรุปจำนวนชั่วโมงและงบประมาณค่าตอบแทนที่เบิกจ่ายสะสม (480 / 650 บาทต่อเวร)</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2 shrink-0">
+                            <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs px-4 py-2.5 rounded-xl shadow-sm transition duration-150 flex items-center space-x-1.5">
+                                <i class="fa-solid fa-print"></i>
+                                <span>พิมพ์ใบค่าตอบแทนรวม</span>
+                            </button>
+                            <button onclick="exportCompensationToExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs px-4 py-2.5 rounded-xl shadow-sm transition duration-150 flex items-center space-x-1.5">
+                                <i class="fa-solid fa-file-excel"></i>
+                                <span>ส่งออกเป็น Excel</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Split layout: left select, right details -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Left selection pane -->
+                        <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/50">
+                            <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">เลือกพยาบาล</h3>
+                            <div class="space-y-1 overflow-y-auto max-h-[500px]" id="compensationNurseList">
+                                <!-- Generated list -->
+                            </div>
+                        </div>
+
+                        <!-- Right Detail Pane -->
+                        <div class="lg:col-span-2 border border-slate-200 rounded-2xl p-6 bg-gradient-to-br from-white to-slate-50" id="compensationDetailPane">
+                            <!-- Populated on selection -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 5: SETTINGS & HOLIDAYS -->
+            <div id="tabContent_settings" class="hidden space-y-4">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+                    <div class="pb-4 mb-4 border-b border-slate-100">
+                        <h2 class="text-lg font-bold text-slate-900">การตั้งค่าวันหยุดราชการเพิ่มเติม</h2>
+                        <p class="text-xs text-slate-500">ระบุวันหยุดเพื่อปรับตารางให้ใช้กฎจัดเวร 3 ช่วงเวลา (เช้า/บ่าย/ดึก) นอกเหนือจากวันเสาร์-อาทิตย์</p>
+                    </div>
+
+                    <!-- Custom Holidays manager -->
+                    <div class="max-w-xl border border-slate-200 rounded-xl p-5 bg-slate-50/30">
+                        <h3 class="text-sm font-bold text-slate-800 mb-3"><i class="fa-solid fa-calendar-day text-teal-600 mr-1"></i> เพิ่มวันหยุดประจำเดือน</h3>
+                        <div class="flex gap-2">
+                            <input type="date" id="newHolidayInput" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <button onclick="addHoliday()" class="bg-teal-600 hover:bg-teal-700 text-white font-medium text-sm px-4 py-2 rounded-xl transition">เพิ่ม</button>
+                        </div>
+                        <div class="mt-4">
+                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">รายการวันหยุดในเดือนที่เลือก:</span>
+                            <ul id="holidayList" class="mt-2 space-y-1.5 text-sm text-slate-700">
+                                <!-- Dynamic -->
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+    // System utility helpers
+    const thMonths = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+    const thDays = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+
+    function getDaysInMonth(year, month) {
+        return new Date(year, month + 1, 0).getDate();
+    }
+
+    function formatDateKey(year, month, day) {
+        const m = String(month + 1).padStart(2, '0');
+        const d = String(day).padStart(2, '0');
+        return `${year}-${m}-${d}`;
+    }
+
+    // Convert Gregorian Date String (YYYY-MM-DD) into Thai Date format
+    function getThaiDateString(year, month, day) {
+        const dateStr = formatDateKey(year, month, day);
+        const dayOfWeek = new Date(year, month, day).getDay();
+        const fullYearTh = year + 543;
+        return {
+            label: `${day} ${thMonths[month]} ${fullYearTh}`,
+            dayOfWeek: dayOfWeek,
+            isWeekend: (dayOfWeek === 0 || dayOfWeek === 6),
+            isHoliday: (dayOfWeek === 0 || dayOfWeek === 6 || holidays.has(dateStr))
+        };
+    }
+
+    // Checking if a nurse is blocked from a specific shift
+    function isNurseExcluded(nurseId, dateStr, shiftType, dept) {
+        return exclusions.some(ex => 
+            ex.nurseId === nurseId && 
+            ex.date === dateStr && 
+            ex.shifts.includes(shiftType) &&
+            (!ex.depts || ex.depts.includes(dept))
+        );
+    }
+
+    // Get exclusion details
+    function getExclusionReason(nurseId, dateStr, shiftType, dept) {
+        const found = exclusions.find(ex => 
+            ex.nurseId === nurseId && 
+            ex.date === dateStr && 
+            ex.shifts.includes(shiftType) &&
+            (!ex.depts || ex.depts.includes(dept))
+        );
+        return found ? found.reason : null;
+    }
+
+    function switchTab(tabId) {
+        activeTab = tabId;
+        // Update tab buttons
+        document.querySelectorAll('aside nav button').forEach(btn => {
+            btn.classList.remove('bg-blue-50', 'text-blue-700', 'border-blue-100', 'shadow-sm');
+            btn.classList.add('text-slate-600', 'hover:bg-slate-50', 'hover:text-slate-900', 'border-transparent');
+        });
+        const activeBtn = document.getElementById(`tabBtn_${tabId}`);
+        if (activeBtn) {
+            activeBtn.classList.remove('text-slate-600', 'hover:bg-slate-50', 'hover:text-slate-900', 'border-transparent');
+            activeBtn.classList.add('bg-blue-50', 'text-blue-700', 'border-blue-100', 'shadow-sm');
+        }
+
+        // Toggle content
+        document.getElementById('tabContent_schedule').classList.add('hidden');
+        document.getElementById('tabContent_nurses').classList.add('hidden');
+        document.getElementById('tabContent_exclusions').classList.add('hidden');
+        document.getElementById('tabContent_compensation').classList.add('hidden');
+        document.getElementById('tabContent_settings').classList.add('hidden');
+
+        document.getElementById(`tabContent_${tabId}`).classList.remove('hidden');
+
+        // Dynamic loads
+        if (tabId === 'schedule') {
+            renderScheduleTable();
+        } else if (tabId === 'nurses') {
+            renderNursesGrid();
+        } else if (tabId === 'exclusions') {
+            renderExclusionsTab();
+        } else if (tabId === 'compensation') {
+            renderCompensationTab();
+        } else if (tabId === 'settings') {
+            renderSettingsTab();
+        }
+        updateBadges();
+    }
+
+    function updateBadges() {
+        const count = exclusions.length;
+        const badge = document.getElementById('exclusionCountBadge');
+        if (badge) {
+            badge.innerText = count;
+            if (count > 0) {
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+    }
+
+    function changeMonth(dir) {
+        currentMonth += dir;
+        if (currentMonth > 11) {
+            currentMonth = 0;
+            currentYear += 1;
+        } else if (currentMonth < 0) {
+            currentMonth = 11;
+            currentYear -= 1;
+        }
+        document.getElementById('headerMonthSelect').value = currentMonth;
+        document.getElementById('headerYearSelect').value = currentYear;
+        onMonthYearChange();
+    }
+
+    function onMonthYearChange() {
+        currentMonth = parseInt(document.getElementById('headerMonthSelect').value);
+        currentYear = parseInt(document.getElementById('headerYearSelect').value);
+        
+        if (activeTab === 'schedule') {
+            renderScheduleTable();
+        } else if (activeTab === 'exclusions') {
+            renderExclusionsTab();
+        } else if (activeTab === 'compensation') {
+            renderCompensationTab();
+        } else if (activeTab === 'settings') {
+            renderSettingsTab();
+        }
+        updateBadges();
+    }
+</script>
+
+<script>
+    // จัดการอัปเดตตัวเลือกรหัสพยาบาลที่ขึ้นเวรคนแรกในคิวจัดเวรอัตโนมัติ
+    function populateStartNurseDropdown() {
+        const select = document.getElementById('startNurseSelect');
+        if (!select) return;
+        
+        const prevValue = select.value;
+        select.innerHTML = '';
+        
+        const activeNurses = nurses.filter(n => n.active);
+        if (activeNurses.length === 0) {
+            select.innerHTML = '<option value="">ไม่มีพยาบาล</option>';
+            return;
+        }
+
+        activeNurses.forEach(n => {
+            select.innerHTML += `<option value="${n.id}">${n.id} ${n.rank}${n.name}</option>`;
+        });
+        
+        // คืนค่าที่เลือกไว้ก่อนหน้าหากยังพร้อมปฏิบัติงานอยู่
+        if (prevValue && activeNurses.some(n => n.id === prevValue)) {
+            select.value = prevValue;
+        }
+    }
+
+    // Intelligent Round-Robin queue-based duty schedule logic (sequential assignment)
+    function autoSchedule() {
+        const daysCount = getDaysInMonth(currentYear, currentMonth);
+        const activeNurses = nurses.filter(n => n.active);
+        
+        if (activeNurses.length === 0) {
+            showNotification('ข้อผิดพลาด', 'ไม่พบรายชื่อพยาบาลที่พร้อมใช้งานในระบบ', 'error');
+            return;
+        }
+
+        const localSchedule = {};
+        
+        // ค้นหาตำแหน่งเริ่มต้นของรหัสพยาบาลที่เลือกจากหน้าจอ
+        const startNurseId = document.getElementById('startNurseSelect').value;
+        let nurseQueueIndex = activeNurses.findIndex(n => n.id === startNurseId);
+        if (nurseQueueIndex === -1) {
+            nurseQueueIndex = 0; // ป้องกันข้อผิดพลาดโดยเริ่มจาก index 0
+        }
+
+        let yesterdayNightShiftNurses = new Set();
+
+        for (let d = 1; d <= daysCount; d++) {
+            const dateStr = formatDateKey(currentYear, currentMonth, d);
+            const dateInfo = getThaiDateString(currentYear, currentMonth, d);
+            
+            localSchedule[dateStr] = {
+                isHoliday: dateInfo.isHoliday,
+                er_morning: null,
+                er_afternoon: null,
+                er_night: null,
+                ward_morning: null,
+                ward_afternoon: null,
+                ward_night: null
+            };
+
+            // Setup proper slots sequence to assign column-by-column
+            const shiftsToFill = dateInfo.isHoliday 
+                ? ['er_morning', 'er_afternoon', 'er_night', 'ward_morning', 'ward_afternoon', 'ward_night']
+                : ['er_afternoon', 'er_night', 'ward_afternoon', 'ward_night'];
+
+            const assignedToday = new Set();
+            const todayNightShifts = new Set();
+
+            for (const shift of shiftsToFill) {
+                let shiftType = 'morning';
+                if (shift.endsWith('_afternoon')) shiftType = 'afternoon';
+                if (shift.endsWith('_night')) shiftType = 'night';
+
+                let dept = shift.startsWith('er_') ? 'er' : 'ward';
+
+                let selectedNurseId = null;
+                let attempts = 0;
+
+                while (attempts < activeNurses.length) {
+                    const currentCandidate = activeNurses[nurseQueueIndex];
+
+                    const isAlreadyAssignedToday = assignedToday.has(currentCandidate.id);
+                    const isBlocked = isNurseExcluded(currentCandidate.id, dateStr, shiftType, dept);
+                    const workedNightYesterday = (shiftType === 'morning') && yesterdayNightShiftNurses.has(currentCandidate.id);
+
+                    if (!isAlreadyAssignedToday && !isBlocked && !workedNightYesterday) {
+                        selectedNurseId = currentCandidate.id;
+                        nurseQueueIndex = (nurseQueueIndex + 1) % activeNurses.length;
+                        break;
+                    }
+
+                    nurseQueueIndex = (nurseQueueIndex + 1) % activeNurses.length;
+                    attempts++;
+                }
+
+                if (!selectedNurseId) {
+                    let fallbackAttempts = 0;
+                    let fallbackIndex = nurseQueueIndex;
+                    while (fallbackAttempts < activeNurses.length) {
+                        const candidate = activeNurses[fallbackIndex];
+                        if (!isNurseExcluded(candidate.id, dateStr, shiftType, dept)) {
+                            selectedNurseId = candidate.id;
+                            nurseQueueIndex = (fallbackIndex + 1) % activeNurses.length;
+                            break;
+                        }
+                        fallbackIndex = (fallbackIndex + 1) % activeNurses.length;
+                        fallbackAttempts++;
+                    }
+                }
+
+                if (selectedNurseId) {
+                    localSchedule[dateStr][shift] = selectedNurseId;
+                    assignedToday.add(selectedNurseId);
+                    if (shiftType === 'night') {
+                        todayNightShifts.add(selectedNurseId);
+                    }
+                }
+            }
+
+            yesterdayNightShiftNurses = todayNightShifts;
+        }
+
+        scheduleData = { ...scheduleData, ...localSchedule };
+        renderScheduleTable();
+        showNotification('สำเร็จ', 'จัดตารางเวรหมุนเวียนรอบตามรายชื่อพยาบาลจริงเสร็จเรียบร้อยแล้ว!', 'success');
+    }
+
+    function clearSchedule() {
+        const daysCount = getDaysInMonth(currentYear, currentMonth);
+        for (let d = 1; d <= daysCount; d++) {
+            const dateStr = formatDateKey(currentYear, currentMonth, d);
+            delete scheduleData[dateStr];
+        }
+        renderScheduleTable();
+        showNotification('ล้างตารางแล้ว', 'ล้างข้อมูลการจัดเวรของเดือนนี้แล้ว', 'info');
+    }
+
+    function changeShiftNurse(dateStr, shiftField, nurseId) {
+        if (!scheduleData[dateStr]) {
+            const dateParts = dateStr.split('-');
+            const dateInfo = getThaiDateString(parseInt(dateParts[0]), parseInt(dateParts[1]) - 1, parseInt(dateParts[2]));
+            scheduleData[dateStr] = {
+                isHoliday: dateInfo.isHoliday,
+                er_morning: null, er_afternoon: null, er_night: null,
+                ward_morning: null, ward_afternoon: null, ward_night: null
+            };
+        }
+        scheduleData[dateStr][shiftField] = nurseId || null;
+        renderScheduleTable();
+    }
+</script>
+
+<script>
+    // Custom beautiful notifications replacing standard browser alerts
+    function showNotification(title, message, type = 'success') {
+        const colors = {
+            success: 'from-emerald-50 to-teal-50 border-emerald-400 text-emerald-800',
+            error: 'from-rose-50 to-red-50 border-rose-400 text-rose-800',
+            info: 'from-blue-50 to-indigo-50 border-blue-400 text-blue-800'
+        };
+        const icons = {
+            success: 'fa-circle-check text-emerald-600',
+            error: 'fa-circle-xmark text-rose-600',
+            info: 'fa-circle-info text-blue-600'
+        };
+
+        const toast = document.createElement('div');
+        toast.className = `fixed bottom-4 right-4 z-50 flex items-start space-x-3 bg-gradient-to-r ${colors[type]} border-l-4 p-4 rounded-xl shadow-lg transition duration-300 max-w-sm border`;
+        toast.innerHTML = `
+            <i class="fa-solid ${icons[type]} text-lg mt-0.5"></i>
+            <div>
+                <strong class="block text-sm font-semibold">${title}</strong>
+                <span class="block text-xs mt-0.5">${message}</span>
+            </div>
+            <button onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-600 focus:outline-none ml-auto pl-2">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+        `;
+        document.body.appendChild(toast);
+        setTimeout(() => { if (toast.parentElement) toast.remove(); }, 4000);
+    }
+</script>
+
+<script>
+    function renderScheduleTable() {
+        // ซิงค์ปุ่มรหัสเริ่มต้นเวรกับรายชื่อปัจจุบันก่อนวาดตาราง
+        populateStartNurseDropdown();
+
+        const select = document.getElementById('scheduleHighlightSelect');
+        const searchInput = document.getElementById('scheduleSearchInput').value.toLowerCase();
+        const highlightNurseId = select.value;
+
+        if (select.children.length <= 1) {
+            select.innerHTML = '<option value="">--- ไม่แสดงไฮไลท์ ---</option>';
+            nurses.forEach(n => {
+                select.innerHTML += `<option value="${n.id}">${n.id} ${n.rank}${n.name}</option>`;
+            });
+        }
+
+        const titleText = `ตารางเวรพยาบาล ประจำเดือน ${thMonths[currentMonth]} พ.ศ. ${currentYear + 543}`;
+        document.getElementById('scheduleTitleText').innerText = titleText;
+
+        const tableBody = document.getElementById('scheduleTableBody');
+        tableBody.innerHTML = '';
+
+        const daysCount = getDaysInMonth(currentYear, currentMonth);
+
+        function makeNurseDropdown(dateStr, shiftField, currentValue) {
+            const dateParts = dateStr.split('-');
+            const dayNum = parseInt(dateParts[2]);
+            const dateInfo = getThaiDateString(currentYear, currentMonth, dayNum);
+            
+            let shiftType = 'morning';
+            if (shiftField.endsWith('_afternoon')) shiftType = 'afternoon';
+            if (shiftField.endsWith('_night')) shiftType = 'night';
+
+            let dept = shiftField.startsWith('er_') ? 'er' : 'ward';
+
+            if (shiftType === 'morning' && !dateInfo.isHoliday) {
+                return `<div class="text-slate-300 italic text-center font-semibold bg-slate-50 py-2.5 rounded">-</div>`;
+            }
+
+            let optHtml = `<select onchange="changeShiftNurse('${dateStr}', '${shiftField}', this.value)" class="w-full bg-slate-50 border-0 hover:bg-slate-100 rounded-lg py-1 px-1.5 focus:ring-2 focus:ring-blue-500 font-medium cursor-pointer transition text-center select-arrow-none ${currentValue ? 'text-slate-900 font-bold' : 'text-slate-400 italic'}">`;
+            optHtml += `<option value="">-- ว่าง --</option>`;
+            
+            nurses.forEach(n => {
+                if (n.active) {
+                    const isExcluded = isNurseExcluded(n.id, dateStr, shiftType, dept);
+                    const reason = getExclusionReason(n.id, dateStr, shiftType, dept);
+                    const selectedAttr = (n.id === currentValue) ? 'selected' : '';
+                    
+                    if (isExcluded) {
+                        optHtml += `<option value="${n.id}" ${selectedAttr} disabled class="text-rose-400 font-normal line-through">❌ [${reason}] ${n.id} ${n.rank}${n.name}</option>`;
+                    } else {
+                        optHtml += `<option value="${n.id}" ${selectedAttr}>${n.id} ${n.rank}${n.name}</option>`;
+                    }
+                }
+            });
+            optHtml += `</select>`;
+            return optHtml;
+        }
+
+        for (let d = 1; d <= daysCount; d++) {
+            const dateStr = formatDateKey(currentYear, currentMonth, d);
+            const dateInfo = getThaiDateString(currentYear, currentMonth, d);
+            
+            const daySched = scheduleData[dateStr] || {
+                isHoliday: dateInfo.isHoliday,
+                er_morning: null, er_afternoon: null, er_night: null,
+                ward_morning: null, ward_afternoon: null, ward_night: null
+            };
+
+            const shiftCount = dateInfo.isHoliday ? 6 : 4;
+
+            let rowBgClass = 'hover:bg-slate-50';
+            if (dateInfo.dayOfWeek === 0) rowBgClass = 'bg-rose-50/40 hover:bg-rose-100/50';
+            else if (dateInfo.dayOfWeek === 6) rowBgClass = 'bg-purple-50/40 hover:bg-purple-100/50';
+            else if (dateInfo.isHoliday) rowBgClass = 'bg-amber-50/40 hover:bg-amber-100/50';
+
+            const matchesHighlight = (
+                daySched.er_morning === highlightNurseId ||
+                daySched.er_afternoon === highlightNurseId ||
+                daySched.er_night === highlightNurseId ||
+                daySched.ward_morning === highlightNurseId ||
+                daySched.ward_afternoon === highlightNurseId ||
+                daySched.ward_night === highlightNurseId
+            );
+
+            if (highlightNurseId && matchesHighlight) {
+                rowBgClass = 'bg-yellow-100 hover:bg-yellow-200 transition font-medium border-y border-yellow-300';
+            }
+
+            if (searchInput) {
+                let matchesSearch = false;
+                const activeIds = [daySched.er_morning, daySched.er_afternoon, daySched.er_night, daySched.ward_morning, daySched.ward_afternoon, daySched.ward_night];
+                for (const id of activeIds) {
+                    if (id) {
+                        const nurse = nurses.find(n => n.id === id);
+                        if (nurse && (nurse.name.toLowerCase().includes(searchInput) || nurse.rank.toLowerCase().includes(searchInput) || nurse.id.includes(searchInput))) {
+                            matchesSearch = true;
+                            break;
+                        }
+                    }
+                }
+                if (!matchesSearch) {
+                    continue;
+                }
+            }
+
+            const tr = document.createElement('tr');
+            tr.className = `${rowBgClass} transition duration-100`;
+
+            tr.innerHTML = `
+                <td class="px-2.5 py-2.5 font-semibold text-slate-700 text-center border-r border-slate-200">
+                    <span class="${dateInfo.isHoliday ? 'text-red-600 font-bold' : ''}">${dateInfo.label}</span>
+                    <span class="block text-[10px] text-slate-400 font-medium">${thDays[dateInfo.dayOfWeek]}</span>
+                </td>
+                <td class="px-2 py-2 text-center border-r border-slate-200 font-bold ${dateInfo.isHoliday ? 'text-amber-700' : 'text-slate-500'}">
+                    ${shiftCount}
+                </td>
+                <td class="p-1 border-r border-slate-200 w-[14%] ${daySched.er_morning === highlightNurseId && highlightNurseId ? 'bg-yellow-200 ring-2 ring-yellow-500 rounded' : ''}">
+                    ${makeNurseDropdown(dateStr, 'er_morning', daySched.er_morning)}
+                </td>
+                <td class="p-1 border-r border-slate-200 w-[14%] ${daySched.er_afternoon === highlightNurseId && highlightNurseId ? 'bg-yellow-200 ring-2 ring-yellow-500 rounded' : ''}">
+                    ${makeNurseDropdown(dateStr, 'er_afternoon', daySched.er_afternoon)}
+                </td>
+                <td class="p-1 border-r border-slate-300 w-[14%] ${daySched.er_night === highlightNurseId && highlightNurseId ? 'bg-yellow-200 ring-2 ring-yellow-500 rounded' : ''}">
+                    ${makeNurseDropdown(dateStr, 'er_night', daySched.er_night)}
+                </td>
+                <td class="p-1 border-r border-slate-200 w-[14%] ${daySched.ward_morning === highlightNurseId && highlightNurseId ? 'bg-yellow-200 ring-2 ring-yellow-500 rounded' : ''}">
+                    ${makeNurseDropdown(dateStr, 'ward_morning', daySched.ward_morning)}
+                </td>
+                <td class="p-1 border-r border-slate-200 w-[14%] ${daySched.ward_afternoon === highlightNurseId && highlightNurseId ? 'bg-yellow-200 ring-2 ring-yellow-500 rounded' : ''}">
+                    ${makeNurseDropdown(dateStr, 'ward_afternoon', daySched.ward_afternoon)}
+                </td>
+                <td class="p-1 w-[14%] ${daySched.ward_night === highlightNurseId && highlightNurseId ? 'bg-yellow-200 ring-2 ring-yellow-500 rounded' : ''}">
+                    ${makeNurseDropdown(dateStr, 'ward_night', daySched.ward_night)}
+                </td>
+            `;
+            tableBody.appendChild(tr);
+        }
+    }
+</script>
+
+<script>
+    function renderNursesGrid() {
+        const grid = document.getElementById('nurseCardsGrid');
+        grid.innerHTML = '';
+
+        nurses.forEach(nurse => {
+            const card = document.createElement('div');
+            card.className = `p-4 rounded-2xl border transition duration-150 ${nurse.active ? 'bg-white border-slate-200 shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-400 opacity-70'}`;
+            card.innerHTML = `
+                <div class="flex justify-between items-start">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm">
+                            ${nurse.id}
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-slate-900 ${!nurse.active && 'line-through text-slate-400'}">${nurse.rank}${nurse.name}</h3>
+                            <p class="text-xs text-slate-400">สถานะ: ${nurse.active ? '<span class="text-emerald-600 font-semibold">พร้อมปฏิบัติงาน</span>' : '<span class="text-rose-500 font-semibold">ปิดใช้งานชั่วคราว</span>'}</p>
+                        </div>
+                    </div>
+                    <div class="flex space-x-1">
+                        <button onclick="toggleNurseActive('${nurse.id}')" title="เปิด/ปิดการเข้าเวร" class="p-1.5 rounded-lg border hover:bg-slate-50 text-slate-500 transition">
+                            <i class="fa-solid ${nurse.active ? 'fa-eye-slash text-slate-400' : 'fa-eye text-blue-600'} text-xs"></i>
+                        </button>
+                        <button onclick="openNurseModal('${nurse.id}')" title="แก้ไข" class="p-1.5 rounded-lg border hover:bg-slate-50 text-blue-600 transition">
+                            <i class="fa-solid fa-pen-to-square text-xs"></i>
+                        </button>
+                        <button onclick="deleteNurse('${nurse.id}')" title="ลบ" class="p-1.5 rounded-lg border hover:bg-slate-50 text-rose-600 transition">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="mt-3 pt-3 border-t border-slate-100 flex justify-between items-center text-xs text-slate-500">
+                    <div>
+                        <span class="block text-slate-400">อัตราค่าตอบแทนต่อเวร:</span>
+                        <span class="text-sm font-bold text-emerald-600 font-mono">฿${nurse.rate || 480} บาท / เวร</span>
+                    </div>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+    }
+
+    function toggleNurseActive(id) {
+        const nurse = nurses.find(n => n.id === id);
+        if (nurse) {
+            nurse.active = !nurse.active;
+            renderNursesGrid();
+            showNotification('อัปเดตแล้ว', `${nurse.rank}${nurse.name} ถูก${nurse.active ? 'เปิดใช้งาน' : 'ปิดการจัดเวร'}ชั่วคราวแล้ว`, 'info');
+        }
+    }
+
+    function deleteNurse(id) {
+        const index = nurses.findIndex(n => n.id === id);
+        if (index > -1) {
+            const nurse = nurses[index];
+            const confirmBox = document.createElement('div');
+            confirmBox.className = "fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center";
+            confirmBox.innerHTML = `
+                <div class="bg-white rounded-2xl p-6 max-w-sm w-full mx-4 shadow-xl border border-slate-100 text-center">
+                    <i class="fa-solid fa-triangle-exclamation text-rose-500 text-4xl mb-3"></i>
+                    <h3 class="font-bold text-slate-900 text-base mb-1">ต้องการลบพยาบาลใช่หรือไม่?</h3>
+                    <p class="text-xs text-slate-500 mb-5">ข้อมูลประวัติเวรและอัตราเงินของ ${nurse.rank}${nurse.name} จะหายไปจากระบบทันที</p>
+                    <div class="flex space-x-2">
+                        <button id="cancelDelBtn" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 rounded-xl text-xs transition">ยกเลิก</button>
+                        <button id="confirmDelBtn" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 rounded-xl text-xs transition">ใช่, ยืนยันลบ</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(confirmBox);
+            
+            document.getElementById('cancelDelBtn').onclick = () => confirmBox.remove();
+            document.getElementById('confirmDelBtn').onclick = () => {
+                nurses.splice(index, 1);
+                confirmBox.remove();
+                renderNursesGrid();
+                showNotification('สำเร็จ', `ลบชื่อพยาบาล ${nurse.rank}${nurse.name} เรียบร้อยแล้ว`, 'success');
+            };
+        }
+    }
+</script>
+
+<script>
+    function renderExclusionsTab() {
+        // 1. Fill Nurse Select
+        const nurseSel = document.getElementById('ex_nurseSelect');
+        if (nurseSel) {
+            nurseSel.innerHTML = '';
+            nurses.forEach(n => {
+                if (n.active) {
+                    nurseSel.innerHTML += `<option value="${n.id}">${n.id} ${n.rank}${n.name}</option>`;
+                }
+            });
+        }
+
+        // 2. Set Default Date input
+        const dateInput = document.getElementById('ex_dateInput');
+        if (dateInput && !dateInput.value) {
+            const m = String(currentMonth + 1).padStart(2, '0');
+            dateInput.value = `${currentYear}-${m}-01`;
+        }
+
+        toggleReasonFields();
+
+        // 3. Render exclusions list table
+        const tbody = document.getElementById('exclusionListTableBody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        const currentMonthPrefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+        const activeExclusions = exclusions.filter(ex => ex.date.startsWith(currentMonthPrefix));
+
+        if (activeExclusions.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="px-3 py-6 text-center text-slate-400 italic">
+                        ไม่มีพยาบาลยื่นความประสงค์ลา / งดเข้าเวร ในเดือนนี้
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        activeExclusions.sort((a,b) => a.date.localeCompare(b.date));
+
+        activeExclusions.forEach(ex => {
+            const nurse = nurses.find(n => n.id === ex.nurseId);
+            if (!nurse) return;
+
+            let deptBadges = '';
+            if (!ex.depts || (ex.depts.includes('er') && ex.depts.includes('ward'))) {
+                deptBadges = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-800">ทุกแผนก</span>`;
+            } else {
+                const badgeArr = [];
+                if (ex.depts.includes('er')) {
+                    badgeArr.push(`<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-100 text-teal-800">ER</span>`);
+                }
+                if (ex.depts.includes('ward')) {
+                    badgeArr.push(`<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800">Ward</span>`);
+                }
+                deptBadges = badgeArr.join(' ');
+            }
+
+            const shiftBadges = ex.shifts.map(s => {
+                let color = "bg-amber-100 text-amber-800";
+                let thText = "บ่าย";
+                if (s === 'morning') { color = "bg-sky-100 text-sky-800"; thText = "เช้า"; }
+                if (s === 'night') { color = "bg-purple-100 text-purple-800"; thText = "ดึก"; }
+                return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${color} mr-1">${thText}</span>`;
+            }).join('');
+
+            const dateParts = ex.date.split('-');
+            const thDateLabel = `${parseInt(dateParts[2])} ${thMonths[parseInt(dateParts[1]) - 1]} ${parseInt(dateParts[0]) + 543}`;
+
+            let reasonBadge = "bg-rose-100 text-rose-800";
+            if (ex.reason === 'เบิกเงินล่วงเวรโครงการ') reasonBadge = "bg-blue-100 text-blue-800";
+            if (ex.reason === 'รับเสด็จ') reasonBadge = "bg-indigo-100 text-indigo-800";
+            if (ex.reason === 'ราชการ') reasonBadge = "bg-orange-100 text-orange-800";
+
+            const tr = document.createElement('tr');
+            tr.className = "hover:bg-slate-50 transition";
+            tr.innerHTML = `
+                <td class="px-3 py-2.5 font-semibold text-slate-700">
+                    ${nurse.id} ${nurse.rank}${nurse.name}
+                </td>
+                <td class="px-3 py-2.5 text-center text-slate-600 font-medium">
+                    ${thDateLabel}
+                </td>
+                <td class="px-3 py-2.5 text-center">
+                    <div class="flex items-center justify-center gap-1">${deptBadges}</div>
+                </td>
+                <td class="px-3 py-2.5 text-center">
+                    <div class="flex items-center justify-center">${shiftBadges}</div>
+                </td>
+                <td class="px-3 py-2.5 text-center">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${reasonBadge}">${ex.reason}</span>
+                </td>
+                <td class="px-3 py-2.5 text-center">
+                    <button onclick="removeExclusion('${ex.id}')" class="text-rose-500 hover:text-rose-700 p-1 rounded-md hover:bg-rose-50 transition">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function addExclusion() {
+        const nurseId = document.getElementById('ex_nurseSelect').value;
+        const dateVal = document.getElementById('ex_dateInput').value;
+        const reason = document.getElementById('ex_reasonSelect').value;
+
+        if (!dateVal) {
+            showNotification('ผิดพลาด', 'กรุณาเลือกวันที่ก่อนบันทึกข้อมูล', 'error');
+            return;
+        }
+
+        let shifts = [];
+        let depts = [];
+
+        if (reason === 'ลา' || reason === 'เบิกเงินล่วงเวรโครงการ' || reason === 'ราชการ') {
+            shifts = ['morning', 'afternoon', 'night'];
+            depts = ['er', 'ward'];
+        } else if (reason === 'รับเสด็จ') {
+            if (document.getElementById('ex_shift_mrg').checked) shifts.push('morning');
+            if (document.getElementById('ex_shift_aft').checked) shifts.push('afternoon');
+            if (document.getElementById('ex_shift_ngt').checked) shifts.push('night');
+
+            if (shifts.length === 0) {
+                showNotification('ผิดพลาด', 'กรุณาเลือกอย่างน้อย 1 ช่วงเวลาเวร (เช้า/บ่าย/ดึก)', 'error');
+                return;
+            }
+
+            if (document.getElementById('ex_dept_er').checked) depts.push('er');
+            if (document.getElementById('ex_dept_ward').checked) depts.push('ward');
+
+            if (depts.length === 0) {
+                showNotification('ผิดพลาด', 'กรุณาเลือกอย่างน้อย 1 แผนกปฏิบัติการ (ห้องฉุกเฉิน/หอผู้ป่วยใน)', 'error');
+                return;
+            }
+        }
+
+        const nurse = nurses.find(n => n.id === nurseId);
+        if (!nurse) return;
+
+        const alreadyExists = exclusions.some(ex => ex.nurseId === nurseId && ex.date === dateVal);
+        if (alreadyExists) {
+            showNotification('ข้อผิดพลาด', `มีรายการบันทึกของ ${nurse.rank}${nurse.name} ในวันที่เลือกอยู่แล้ว กรุณาลบอันเก่าออกก่อน`, 'error');
+            return;
+        }
+
+        const newEx = {
+            id: 'ex-' + Date.now(),
+            nurseId: nurseId,
+            date: dateVal,
+            shifts: shifts,
+            depts: depts,
+            reason: reason
+        };
+
+        exclusions.push(newEx);
+        
+        document.getElementById('ex_shift_mrg').checked = false;
+        document.getElementById('ex_shift_aft').checked = false;
+        document.getElementById('ex_shift_ngt').checked = false;
+        document.getElementById('ex_dept_er').checked = false;
+        document.getElementById('ex_dept_ward').checked = false;
+
+        renderExclusionsTab();
+        renderScheduleTable();
+        updateBadges();
+
+        const dateParts = dateVal.split('-');
+        const thLabel = `${parseInt(dateParts[2])} ${thMonths[parseInt(dateParts[1]) - 1]}`;
+        showNotification('บันทึกสำเร็จ', `เพิ่มประวัติงดเข้าเวร แผนก [${depts.map(d => d.toUpperCase()).join('/')}] (${reason}) ให้แก่ ${nurse.rank}${nurse.name} วันที่ ${thLabel} เรียบร้อยแล้ว`, 'success');
+    }
+
+    function removeExclusion(id) {
+        const index = exclusions.findIndex(ex => ex.id === id);
+        if (index > -1) {
+            exclusions.splice(index, 1);
+            renderExclusionsTab();
+            renderScheduleTable();
+            updateBadges();
+            showNotification('ลบรายการแล้ว', 'ยกเลิกประวัติการงดเข้าเวรของพยาบาลเรียบร้อย', 'info');
+        }
+    }
+
+    function toggleReasonFields() {
+        const reason = document.getElementById('ex_reasonSelect').value;
+        const container = document.getElementById('granularFieldsContainer');
+        const notice = document.getElementById('autoExclusionNotice');
+
+        if (reason === 'รับเสด็จ') {
+            container.classList.remove('hidden');
+            notice.classList.add('hidden');
+        } else {
+            container.classList.add('hidden');
+            notice.classList.remove('hidden');
+        }
+    }
+</script>
+
+<script>
+    // TAB 4: INDIVIDUAL COMPENSATION DETAILS
+    function renderCompensationTab() {
+        const nurseListContainer = document.getElementById('compensationNurseList');
+        const detailPane = document.getElementById('compensationDetailPane');
+        
+        if (!nurseListContainer || !detailPane) return;
+
+        nurseListContainer.innerHTML = '';
+        
+        const daysCount = getDaysInMonth(currentYear, currentMonth);
+        const nurseStats = {};
+
+        nurses.forEach(n => {
+            nurseStats[n.id] = {
+                nurse: n,
+                morning: 0,
+                afternoon: 0,
+                night: 0,
+                er: 0,
+                ward: 0,
+                total: 0,
+                shiftsList: []
+            };
+        });
+
+        for (let d = 1; d <= daysCount; d++) {
+            const dateStr = formatDateKey(currentYear, currentMonth, d);
+            const daySched = scheduleData[dateStr];
+            if (daySched) {
+                const fields = [
+                    { key: 'er_morning', dept: 'ER', type: 'morning' },
+                    { key: 'er_afternoon', dept: 'ER', type: 'afternoon' },
+                    { key: 'er_night', dept: 'ER', type: 'night' },
+                    { key: 'ward_morning', dept: 'Ward', type: 'morning' },
+                    { key: 'ward_afternoon', dept: 'Ward', type: 'afternoon' },
+                    { key: 'ward_night', dept: 'Ward', type: 'night' }
+                ];
+
+                fields.forEach(f => {
+                    const nurseId = daySched[f.key];
+                    if (nurseId && nurseStats[nurseId]) {
+                        nurseStats[nurseId].total++;
+                        nurseStats[nurseId][f.type]++;
+                        nurseStats[nurseId][f.dept.toLowerCase()]++;
+                        nurseStats[nurseId].shiftsList.push({
+                            date: dateStr,
+                            dayNum: d,
+                            dept: f.dept,
+                            shiftType: f.type
+                        });
+                    }
+                });
+            }
+        }
+
+        // Render left side selection list
+        nurses.forEach(n => {
+            const stats = nurseStats[n.id] || { total: 0 };
+            const isSelected = n.id === selectedNurseId;
+            const rate = n.rate || 480;
+            const totalPayment = stats.total * rate;
+
+            const itemBtn = document.createElement('button');
+            itemBtn.onclick = () => {
+                selectedNurseId = n.id;
+                renderCompensationTab();
+            };
+            itemBtn.className = `w-full text-left p-3 rounded-xl border mb-2 transition duration-150 flex justify-between items-center ${
+                isSelected 
+                ? 'bg-blue-600 text-white border-blue-600 shadow-md' 
+                : 'bg-white text-slate-700 hover:bg-slate-50 border-slate-200'
+            }`;
+
+            itemBtn.innerHTML = `
+                <div class="truncate mr-2">
+                    <span class="block text-[10px] font-mono opacity-80">รหัส ${n.id}</span>
+                    <strong class="text-sm block truncate">${n.rank}${n.name}</strong>
+                    <span class="text-[10px] block opacity-95">ขึ้นเวร: ${stats.total} ครั้ง (฿${rate}/เวร)</span>
+                </div>
+                <div class="text-right shrink-0">
+                    <span class="text-sm font-extrabold block font-mono">฿${totalPayment.toLocaleString()}</span>
+                </div>
+            `;
+            nurseListContainer.appendChild(itemBtn);
+        });
+
+        // Render right side details pane
+        const activeNurse = nurses.find(n => n.id === selectedNurseId);
+        if (!activeNurse) {
+            detailPane.innerHTML = `
+                <div class="h-full flex flex-col items-center justify-center text-slate-400 py-12">
+                    <i class="fa-solid fa-address-card text-5xl mb-3 text-slate-300"></i>
+                    <p class="text-sm font-medium">กรุณาเลือกรายชื่อพยาบาลจากตารางด้านซ้ายเพื่อเปิดรายละเอียด</p>
+                </div>
+            `;
+            return;
+        }
+
+        const stats = nurseStats[activeNurse.id] || { total: 0, morning: 0, afternoon: 0, night: 0, er: 0, ward: 0, shiftsList: [] };
+        const baseRate = activeNurse.rate || 480;
+        const totalPayment = stats.total * baseRate;
+
+        stats.shiftsList.sort((a, b) => a.dayNum - b.dayNum);
+
+        let shiftsTableRows = '';
+        if (stats.shiftsList.length === 0) {
+            shiftsTableRows = `
+                <tr>
+                    <td colspan="5" class="px-3 py-6 text-center text-slate-400 italic bg-white/50">ไม่มีประวัติการขึ้นเวรในเดือนนี้</td>
+                </tr>
+            `;
+        } else {
+            stats.shiftsList.forEach((s, idx) => {
+                const thDate = getThaiDateString(currentYear, currentMonth, s.dayNum);
+                let shiftLabel = 'บ่าย';
+                let shiftBadgeColor = 'bg-amber-100 text-amber-800';
+                if (s.shiftType === 'morning') { shiftLabel = 'เช้า'; shiftBadgeColor = 'bg-sky-100 text-sky-800'; }
+                if (s.shiftType === 'night') { shiftLabel = 'ดึก'; shiftBadgeColor = 'bg-purple-100 text-purple-800'; }
+
+                let deptBadgeColor = s.dept === 'ER' ? 'bg-teal-100 text-teal-800' : 'bg-indigo-100 text-indigo-800';
+
+                shiftsTableRows += `
+                    <tr class="hover:bg-slate-50/50">
+                        <td class="px-3 py-2 text-center text-slate-500 font-mono">${idx + 1}</td>
+                        <td class="px-3 py-2 text-slate-700 font-medium">${thDate.label} (${thDays[thDate.dayOfWeek]})</td>
+                        <td class="px-3 py-2 text-center">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${deptBadgeColor}">${s.dept}</span>
+                        </td>
+                        <td class="px-3 py-2 text-center">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${shiftBadgeColor}">${shiftLabel}</span>
+                        </td>
+                        <td class="px-3 py-2 text-right font-mono text-slate-600">฿${baseRate.toLocaleString()}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        detailPane.innerHTML = `
+            <div class="space-y-6">
+                <!-- Header Info Card -->
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+                    <div class="flex items-center space-x-3 col-span-2">
+                        <div class="w-12 h-12 bg-blue-100 text-blue-800 font-black rounded-xl flex items-center justify-center text-lg">
+                            ${activeNurse.id}
+                        </div>
+                        <div>
+                            <h3 class="text-base font-extrabold text-slate-800">${activeNurse.rank}${activeNurse.name}</h3>
+                            <p class="text-xs text-slate-400">อัตราค่าตอบแทนต่อเวร: <strong class="text-emerald-600 font-bold">฿${baseRate} บาท / เวร</strong></p>
+                        </div>
+                    </div>
+                    <div class="text-right sm:border-l sm:pl-6 border-slate-100">
+                        <span class="text-xs text-slate-400 block font-medium">รวมเงินค่าตอบแทนสะสม</span>
+                        <span class="text-2xl font-black text-emerald-600 font-mono">฿${totalPayment.toLocaleString()}</span>
+                    </div>
+                </div>
+
+                <!-- Stats Summary -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <span class="text-[10px] text-slate-400 font-semibold block uppercase">รวมขึ้นเวร</span>
+                        <strong class="text-lg font-bold text-slate-700 font-mono">${stats.total} ครั้ง</strong>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <span class="text-[10px] text-slate-400 font-semibold block uppercase">เช้า / บ่าย / ดึก</span>
+                        <strong class="text-sm font-bold text-slate-700 font-mono">${stats.morning} / ${stats.afternoon} / ${stats.night}</strong>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <span class="text-[10px] text-slate-400 font-semibold block uppercase">ห้องฉุกเฉิน (ER)</span>
+                        <strong class="text-lg font-bold text-teal-700 font-mono">${stats.er} ครั้ง</strong>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <span class="text-[10px] text-slate-400 font-semibold block uppercase">ผู้ป่วยใน (Ward)</span>
+                        <strong class="text-lg font-bold text-indigo-700 font-mono">${stats.ward} ครั้ง</strong>
+                    </div>
+                </div>
+
+                <!-- Log Table -->
+                <div class="space-y-2">
+                    <span class="text-xs font-bold text-slate-600 block"><i class="fa-solid fa-list-ol mr-1 text-slate-400"></i> รายการปฏิบัติงานจริงประจำเดือน</span>
+                    <div class="overflow-x-auto border border-slate-100 rounded-xl bg-white max-h-[300px] overflow-y-auto">
+                        <table class="min-w-full divide-y divide-slate-200 text-xs text-left">
+                            <thead class="bg-slate-50 sticky top-0 z-10">
+                                <tr>
+                                    <th class="px-3 py-2 text-center text-slate-500 font-bold w-12">ลำดับ</th>
+                                    <th class="px-3 py-2 text-slate-500 font-bold">วันเดือนปี</th>
+                                    <th class="px-3 py-2 text-center text-slate-500 font-bold">แผนก</th>
+                                    <th class="px-3 py-2 text-center text-slate-500 font-bold">ช่วงเวร</th>
+                                    <th class="px-3 py-2 text-right text-slate-500 font-bold">ค่าตอบแทน</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${shiftsTableRows}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // Export budget calculations to Excel/CSV
+    function exportCompensationToExcel() {
+        const daysCount = getDaysInMonth(currentYear, currentMonth);
+        let csvContent = "\uFEFF"; // UTF-8 BOM to prevent Thai garbled characters in Excel
+        csvContent += "รหัสพยาบาล,ยศ,ชื่อ-นามสกุล,อัตราต่อเวร (บาท),จำนวนเวรเช้า,จำนวนเวรบ่าย,จำนวนเวรดึก,เวร ER,เวร Ward,รวมเวรทั้งหมด,รวมค่าตอบแทนสุทธิ (บาท)\n";
+
+        nurses.forEach(n => {
+            let stats = { morning: 0, afternoon: 0, night: 0, er: 0, ward: 0, total: 0 };
+            for (let d = 1; d <= daysCount; d++) {
+                const dateStr = formatDateKey(currentYear, currentMonth, d);
+                const daySched = scheduleData[dateStr];
+                if (daySched) {
+                    const fields = [
+                        { key: 'er_morning', dept: 'er', type: 'morning' },
+                        { key: 'er_afternoon', dept: 'er', type: 'afternoon' },
+                        { key: 'er_night', dept: 'er', type: 'night' },
+                        { key: 'ward_morning', dept: 'ward', type: 'morning' },
+                        { key: 'ward_afternoon', dept: 'ward', type: 'afternoon' },
+                        { key: 'ward_night', dept: 'ward', type: 'night' }
+                    ];
+                    fields.forEach(f => {
+                        if (daySched[f.key] === n.id) {
+                            stats.total++;
+                            stats[f.type]++;
+                            stats[f.dept]++;
+                        }
+                    });
+                }
+            }
+            const rate = n.rate || 480;
+            const totalPayment = stats.total * rate;
+            const escapedName = n.name.replace(/"/g, '""');
+
+            csvContent += `"${n.id}","${n.rank}","${escapedName}",${rate},${stats.morning},${stats.afternoon},${stats.night},${stats.er},${stats.ward},${stats.total},${totalPayment}\n`;
+        });
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        const thMonthName = thMonths[currentMonth];
+        link.setAttribute("download", `สรุปค่าตอบแทนพยาบาล_${thMonthName}_${currentYear + 543}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showNotification('สำเร็จ', 'ส่งออกข้อมูลบัญชีเงินค่าตอบแทนเป็นไฟล์ Excel (.csv) เรียบร้อยแล้ว', 'success');
+    }
+
+    // ฟังก์ชันส่งออกตารางจัดเวรของเดือนนั้นๆ ออกเป็นไฟล์ Excel
+    function exportScheduleToExcel() {
+        const daysCount = getDaysInMonth(currentYear, currentMonth);
+        let csvContent = "\uFEFF"; // UTF-8 BOM to prevent Thai garbled characters in Excel
+        
+        const monthTitle = `${thMonths[currentMonth]} พ.ศ. ${currentYear + 543}`;
+        csvContent += `"ตารางเจ้าหน้าที่พยาบาลปฏิบัติงานนอกเวลาราชการ รพ.กองบิน บน.23 ประจำเดือน ${monthTitle}"\n\n`;
+        csvContent += "วันเดือนปี,วัน,จำนวนเวร,แผนกฉุกเฉิน (ER) เช้า,แผนกฉุกเฉิน (ER) บ่าย,แผนกฉุกเฉิน (ER) ดึก,หอผู้ป่วยใน (Ward) เช้า,หอผู้ป่วยใน (Ward) บ่าย,หอผู้ป่วยใน (Ward) ดึก\n";
+
+        for (let d = 1; d <= daysCount; d++) {
+            const dateStr = formatDateKey(currentYear, currentMonth, d);
+            const dateInfo = getThaiDateString(currentYear, currentMonth, d);
+            const daySched = scheduleData[dateStr] || {
+                er_morning: null, er_afternoon: null, er_night: null,
+                ward_morning: null, ward_afternoon: null, ward_night: null
+            };
+
+            const shiftCount = dateInfo.isHoliday ? 6 : 4;
+            const dayName = thDays[dateInfo.dayOfWeek];
+
+            function getNurseCSVText(id, isMorning) {
+                if (isMorning && !dateInfo.isHoliday) {
+                    return "-";
+                }
+                if (!id) return "";
+                const nurse = nurses.find(n => n.id === id);
+                return nurse ? `${nurse.id} ${nurse.rank}${nurse.name}` : "";
+            }
+
+            const erM = getNurseCSVText(daySched.er_morning, true);
+            const erA = getNurseCSVText(daySched.er_afternoon, false);
+            const erN = getNurseCSVText(daySched.er_night, false);
+            const wdM = getNurseCSVText(daySched.ward_morning, true);
+            const wdA = getNurseCSVText(daySched.ward_afternoon, false);
+            const wdN = getNurseCSVText(daySched.ward_night, false);
+
+            csvContent += `"${dateInfo.label}","${dayName}",${shiftCount},"${erM}","${erA}","${erN}","${wdM}","${wdA}","${wdN}"\n`;
+        }
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", `ตารางปฏิบัติงานพยาบาล_${thMonths[currentMonth]}_${currentYear + 543}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showNotification('สำเร็จ', 'ส่งออกตารางจัดเวรเป็นไฟล์ Excel (.csv) เรียบร้อยแล้ว', 'success');
+    }
+</script>
+
+<script>
+    function renderSettingsTab() {
+        const holList = document.getElementById('holidayList');
+        holList.innerHTML = '';
+
+        const currentMonthPrefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+        const activeHolidays = Array.from(holidays)
+            .filter(date => date.startsWith(currentMonthPrefix))
+            .sort();
+
+        if (activeHolidays.length === 0) {
+            holList.innerHTML = '<li class="text-xs text-slate-400 italic">ไม่มีวันหยุดนักขัตฤกษ์ในเดือนนี้</li>';
+            return;
+        }
+
+        activeHolidays.forEach(date => {
+            const parts = date.split('-');
+            const dayNum = parseInt(parts[2]);
+            const li = document.createElement('li');
+            li.className = 'flex justify-between items-center bg-white p-2 rounded-xl border border-slate-100 shadow-sm';
+            li.innerHTML = `
+                <span class="font-semibold text-slate-700">${dayNum} ${thMonths[currentMonth]}</span>
+                <button onclick="removeHoliday('${date}')" class="text-rose-500 hover:text-rose-700 transition"><i class="fa-solid fa-trash-can"></i></button>
+            `;
+            holList.appendChild(li);
+        });
+    }
+
+    function addHoliday() {
+        const input = document.getElementById('newHolidayInput');
+        if (!input.value) return;
+
+        holidays.add(input.value);
+        input.value = '';
+        renderSettingsTab();
+        renderScheduleTable();
+        showNotification('เพิ่มแล้ว', 'เพิ่มวันหยุดนักขัตฤกษ์สำเร็จ', 'success');
+    }
+
+    function removeHoliday(date) {
+        holidays.delete(date);
+        renderSettingsTab();
+        renderScheduleTable();
+        showNotification('ลบแล้ว', 'ลบวันหยุดนักขัตฤกษ์ออกจากเดือนนี้แล้ว', 'info');
+    }
+</script>
+
+<!-- Nurse Adding/Editing Dialog Modal -->
+<div id="nurseModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden no-print">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 flex flex-col max-h-[90vh]">
+        <div class="flex justify-between items-center pb-3 border-b mb-4">
+            <h3 class="font-bold text-slate-900 text-lg" id="nurseModalTitle">เพิ่มข้อมูลพยาบาลเวร</h3>
+            <button onclick="closeNurseModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        
+        <div class="overflow-y-auto pr-1 flex-1 space-y-4 text-xs">
+            <input type="hidden" id="editNurseId">
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label class="block font-semibold text-slate-500 mb-1">รหัสพยาบาล</label>
+                    <input type="text" id="modalNurseId" placeholder="เช่น 15" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 focus:ring-2 focus:ring-blue-500 font-mono">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-500 mb-1">ยศ/คำนำหน้า</label>
+                    <input type="text" id="modalNurseRank" placeholder="เช่น น.ต.หญิง" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div class="col-span-1">
+                    <label class="block font-semibold text-slate-500 mb-1">ความพร้อมปฏิบัติงาน</label>
+                    <select id="modalNurseActive" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 focus:ring-2 focus:ring-blue-500">
+                        <option value="true">พร้อมขึ้นเวร</option>
+                        <option value="false">งดเวรชั่วคราว</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block font-semibold text-slate-500 mb-1">ชื่อ - นามสกุล</label>
+                <input type="text" id="modalNurseName" placeholder="ระบุชื่อและนามสกุล" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <div class="border-t pt-3 mt-3">
+                <label class="block font-bold text-slate-700 mb-2">อัตราค่าตอบแทนรายบุคคล</label>
+                <select id="modalNurseRate" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-blue-500 font-semibold text-slate-700 text-xs">
+                    <option value="480">480 บาท / เวร</option>
+                    <option value="650">650 บาท / เวร</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="pt-3 border-t mt-4 flex justify-end space-x-2">
+            <button onclick="closeNurseModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 px-4 rounded-xl transition text-xs">ยกเลิก</button>
+            <button onclick="saveNurse()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-xl shadow-sm transition text-xs">บันทึกข้อมูล</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    function openNurseModal(id = '') {
+        const modal = document.getElementById('nurseModal');
+        const title = document.getElementById('nurseModalTitle');
+        const inputId = document.getElementById('modalNurseId');
+        
+        modal.classList.remove('hidden');
+
+        if (id) {
+            title.innerText = 'แก้ไขข้อมูลพยาบาลเวร';
+            const nurse = nurses.find(n => n.id === id);
+            
+            document.getElementById('editNurseId').value = id;
+            inputId.value = nurse.id;
+            inputId.disabled = true;
+            
+            document.getElementById('modalNurseRank').value = nurse.rank;
+            document.getElementById('modalNurseName').value = nurse.name;
+            document.getElementById('modalNurseActive').value = String(nurse.active);
+            document.getElementById('modalNurseRate').value = String(nurse.rate || 480);
+        } else {
+            title.innerText = 'เพิ่มข้อมูลพยาบาลเวร';
+            document.getElementById('editNurseId').value = '';
+            inputId.disabled = false;
+            inputId.value = String(nurses.length + 1).padStart(2, '0');
+            
+            document.getElementById('modalNurseRank').value = 'พ.อ.о.';
+            document.getElementById('modalNurseName').value = '';
+            document.getElementById('modalNurseActive').value = 'true';
+            document.getElementById('modalNurseRate').value = '480';
+        }
+    }
+
+    function closeNurseModal() {
+        document.getElementById('nurseModal').classList.add('hidden');
+    }
+
+    function saveNurse() {
+        const editId = document.getElementById('editNurseId').value;
+        const id = document.getElementById('modalNurseId').value.trim();
+        const rank = document.getElementById('modalNurseRank').value.trim();
+        const name = document.getElementById('modalNurseName').value.trim();
+        const active = document.getElementById('modalNurseActive').value === 'true';
+        const rate = parseInt(document.getElementById('modalNurseRate').value) || 480;
+
+        if (!id || !name) {
+            showNotification('เตือน', 'กรุณากรอกรหัสและชื่อพยาบาลให้ครบถ้วน', 'error');
+            return;
+        }
+
+        if (editId) {
+            const nurse = nurses.find(n => n.id === editId);
+            if (nurse) {
+                nurse.rank = rank;
+                nurse.name = name;
+                nurse.active = active;
+                nurse.rate = rate;
+                showNotification('บันทึกสำเร็จ', `ปรับปรุงข้อมูลของ ${rank}${name} เรียบร้อยแล้ว`, 'success');
+            }
+        } else {
+            if (nurses.some(n => n.id === id)) {
+                showNotification('ผิดพลาด', `รหัสพยาบาล ${id} ซ้ำในระบบ ไม่สามารถใช้งานได้`, 'error');
+                return;
+            }
+            nurses.push({ id, rank, name, active, rate });
+            showNotification('สำเร็จ', `เพิ่มพยาบาล ${rank}${name} เข้าระบบเวรสำเร็จ`, 'success');
+        }
+
+        closeNurseModal();
+        if (activeTab === 'nurses') renderNursesGrid();
+        if (activeTab === 'schedule') renderScheduleTable();
+    }
+</script>
+
+<!-- PRINT PORTION 1: Schedule Print view template (Landscape - Compact to fit exactly one page) -->
+<div id="printLayout_schedule" class="print-layout bg-white p-2">
+    <div class="text-center pb-2 mb-2 border-b border-slate-300">
+        <!-- อัปเดตหัวข้อให้สอดคล้องตามระเบียบใหม่ -->
+        <h1 class="text-sm font-bold text-black" id="printReportHeader">ตารางเจ้าหน้าที่พยาบาลปฏิบัติงานนอกเวลาราชการ รพ.กองบิน บน.23 ประจำเดือน</h1>
+        <p class="text-[10px] text-slate-600">รพ.กองบิน บน.23 (ER / Ward)</p>
+    </div>
+    
+    <table class="w-full text-[9px] border border-collapse border-slate-400">
+        <thead>
+            <tr class="bg-slate-100 text-black font-bold">
+                <th rowspan="2" class="border border-slate-400 px-1 py-1 text-center w-[15%]">วันเดือนปี</th>
+                <th colspan="3" class="border border-slate-400 px-1 py-1 text-center bg-slate-50">แผนกฉุกเฉิน (ER)</th>
+                <th colspan="3" class="border border-slate-400 px-1 py-1 text-center bg-slate-50">หอผู้ป่วยใน (Ward)</th>
+            </tr>
+            <tr class="bg-slate-50 text-black font-bold text-[8px]">
+                <th class="border border-slate-400 px-1 py-0.5 text-center">เช้า</th>
+                <th class="border border-slate-400 px-1 py-0.5 text-center">บ่าย</th>
+                <th class="border border-slate-400 px-1 py-0.5 text-center">ดึก</th>
+                <th class="border border-slate-400 px-1 py-0.5 text-center">เช้า</th>
+                <th class="border border-slate-400 px-1 py-0.5 text-center">บ่าย</th>
+                <th class="border border-slate-400 px-1 py-0.5 text-center">ดึก</th>
+            </tr>
+        </thead>
+        <tbody id="printTableBody">
+            <!-- Mirrored dynamically -->
+        </tbody>
+    </table>
+    
+    <!-- คงเหลือเฉพาะช่อง "ผู้จัดเวร" และ "ผู้ตรวจเวร" (นำผู้อนุมัติออก) เพื่อแสดงผลอย่างละ 50% สมมาตรในกระดาษหน้าเดียว -->
+    <div class="mt-4 flex justify-between text-[10px] leading-relaxed">
+        <div class="text-center w-1/2">
+            <span class="block mb-6">ลงชื่อ............................................................ ผู้จัดเวร</span>
+            <span>(............................................................)</span>
+        </div>
+        <div class="text-center w-1/2">
+            <span class="block mb-6">ลงชื่อ............................................................ ผู้ตรวจเวร</span>
+            <span>(............................................................)</span>
+        </div>
+    </div>
+</div>
+
+<!-- PRINT PORTION 2: Compensation Print view template (Portrait - Compact to fit exactly one page) -->
+<div id="printLayout_compensation" class="print-layout bg-white p-4">
+    <div class="text-center pb-2 mb-2 border-b border-slate-300">
+        <h1 class="text-base font-bold text-black" id="printCompHeader">ใบสรุปยอดชั่วโมงขึ้นเวรและบัญชีจ่ายเงินค่าตอบแทนพยาบาล</h1>
+        <p class="text-[10px] text-slate-600" id="printCompSubHeader">รพ.กองบิน บน.23 (ER / Ward)</p>
+    </div>
+    
+    <table class="w-full text-[9px] border border-collapse border-slate-400">
+        <thead>
+            <tr class="bg-slate-100 text-black font-bold text-center">
+                <th class="border border-slate-400 px-1 py-1 w-10">ลำดับ</th>
+                <th class="border border-slate-400 px-1 py-1 w-10">รหัส</th>
+                <th class="border border-slate-400 px-1 py-1">ยศ / ชื่อ-นามสกุล</th>
+                <th class="border border-slate-400 px-1 py-1 w-24">อัตราต่อเวร (บาท)</th>
+                <th class="border border-slate-400 px-1 py-1 w-12">เวรเช้า</th>
+                <th class="border border-slate-400 px-1 py-1 w-12">เวรบ่าย</th>
+                <th class="border border-slate-400 px-1 py-1 w-12">เวรดึก</th>
+                <th class="border border-slate-400 px-1 py-1 w-14">เวร ER</th>
+                <th class="border border-slate-400 px-1 py-1 w-14">เวร Ward</th>
+                <th class="border border-slate-400 px-1 py-1 font-bold w-16">รวมเวร</th>
+                <th class="border border-slate-400 px-1 py-1 text-right font-bold w-24">สุทธิเบิกจ่าย (บาท)</th>
+            </tr>
+        </thead>
+        <tbody id="printCompTableBody">
+            <!-- Mirrored dynamically -->
+        </tbody>
+        <tfoot>
+            <tr class="bg-slate-50 font-bold text-[10px]">
+                <td colspan="9" class="border border-slate-400 px-2 py-1 text-right">ยอดเงินงบประมาณเบิกจ่ายสุทธิรวมทั้งสิ้น:</td>
+                <td colspan="2" class="border border-slate-400 px-2 py-1 text-right text-emerald-700 font-mono" id="printCompGrandTotal">0 ฿</td>
+            </tr>
+        </tfoot>
+    </table>
+    
+    <div class="mt-8 flex justify-between text-[10px] leading-relaxed">
+        <div class="text-center w-1/2">
+            <span class="block mb-8">ลงชื่อ............................................................ ผู้รายงาน</span>
+            <span>(............................................................)</span>
+        </div>
+        <div class="text-center w-1/2">
+            <span class="block mb-8">ลงชื่อ............................................................ ผู้ตรวจสอบ</span>
+            <span>(............................................................)</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Handle conditional print templates switching on print command triggers
+    window.onbeforeprint = function() {
+        document.body.classList.remove('print-active-schedule', 'print-active-compensation');
+        
+        if (activeTab === 'schedule') {
+            document.body.classList.add('print-active-schedule');
+            buildPrintSchedule();
+        } else if (activeTab === 'compensation') {
+            document.body.classList.add('print-active-compensation');
+            buildPrintCompensation();
+        }
+    };
+
+    window.onafterprint = function() {
+        document.body.classList.remove('print-active-schedule', 'print-active-compensation');
+    };
+
+    function buildPrintSchedule() {
+        const printBody = document.getElementById('printTableBody');
+        printBody.innerHTML = '';
+        
+        // อัปเดตหัวข้อให้ใช้ชื่อที่เป็นทางการเมื่อสั่งพิมพ์ตารางเวรหลัก
+        document.getElementById('printReportHeader').innerText = `ตารางเจ้าหน้าที่พยาบาลปฏิบัติงานนอกเวลาราชการ รพ.กองบิน บน.23 ประจำเดือน${thMonths[currentMonth]} พ.ศ. ${currentYear + 543}`;
+
+        const daysCount = getDaysInMonth(currentYear, currentMonth);
+
+        for (let d = 1; d <= daysCount; d++) {
+            const dateStr = formatDateKey(currentYear, currentMonth, d);
+            const dateInfo = getThaiDateString(currentYear, currentMonth, d);
+            const daySched = scheduleData[dateStr] || {
+                er_morning: null, er_afternoon: null, er_night: null,
+                ward_morning: null, ward_afternoon: null, ward_night: null
+            };
+
+            function getNursePrintName(id, shiftField) {
+                const isMorning = shiftField.endsWith('_morning');
+                if (isMorning && !dateInfo.isHoliday) {
+                    return `<span class="text-slate-300">-</span>`;
+                }
+                if (!id) return '';
+                const nurse = nurses.find(n => n.id === id);
+                return nurse ? `${nurse.id} ${nurse.rank}${nurse.name}` : '';
+            }
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="border border-slate-400 px-1 py-0.5 text-center font-bold">
+                    ${dateInfo.label} (${thDays[dateInfo.dayOfWeek]})
+                </td>
+                <td class="border border-slate-400 px-1 py-0.5 text-center">${getNursePrintName(daySched.er_morning, 'er_morning')}</td>
+                <td class="border border-slate-400 px-1 py-0.5 text-center">${getNursePrintName(daySched.er_afternoon, 'er_afternoon')}</td>
+                <td class="border border-slate-400 px-1 py-0.5 text-center">${getNursePrintName(daySched.er_night, 'er_night')}</td>
+                <td class="border border-slate-400 px-1 py-0.5 text-center">${getNursePrintName(daySched.ward_morning, 'ward_morning')}</td>
+                <td class="border border-slate-400 px-1 py-0.5 text-center">${getNursePrintName(daySched.ward_afternoon, 'ward_afternoon')}</td>
+                <td class="border border-slate-400 px-1 py-0.5 text-center">${getNursePrintName(daySched.ward_night, 'ward_night')}</td>
+            `;
+            printBody.appendChild(tr);
+        }
+    }
+
+    function buildPrintCompensation() {
+        const printBody = document.getElementById('printCompTableBody');
+        printBody.innerHTML = '';
+        
+        document.getElementById('printCompHeader').innerText = `รายงานสรุปจำนวนเวรและใบเบิกค่าตอบแทนพยาบาล รพ.กองบิน บน.23`;
+        document.getElementById('printCompSubHeader').innerText = `แผนกห้องฉุกเฉิน (ER) และ หอผู้ป่วยใน (Ward) ประจำเดือน ${thMonths[currentMonth]} พ.ศ. ${currentYear + 543}`;
+
+        const daysCount = getDaysInMonth(currentYear, currentMonth);
+        let grandTotal = 0;
+        let index = 1;
+
+        nurses.forEach(n => {
+            let stats = { morning: 0, afternoon: 0, night: 0, er: 0, ward: 0, total: 0 };
+            for (let d = 1; d <= daysCount; d++) {
+                const dateStr = formatDateKey(currentYear, currentMonth, d);
+                const daySched = scheduleData[dateStr];
+                if (daySched) {
+                    const fields = [
+                        { key: 'er_morning', dept: 'er', type: 'morning' },
+                        { key: 'er_afternoon', dept: 'er', type: 'afternoon' },
+                        { key: 'er_night', dept: 'er', type: 'night' },
+                        { key: 'ward_morning', dept: 'ward', type: 'morning' },
+                        { key: 'ward_afternoon', dept: 'ward', type: 'afternoon' },
+                        { key: 'ward_night', dept: 'ward', type: 'night' }
+                    ];
+                    fields.forEach(f => {
+                        if (daySched[f.key] === n.id) {
+                            stats.total++;
+                            stats[f.type]++;
+                            stats[f.dept]++;
+                        }
+                    });
+                }
+            }
+
+            const rate = n.rate || 480;
+            const payout = stats.total * rate;
+            grandTotal += payout;
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="border border-slate-400 px-1 py-1 text-center">${index++}</td>
+                <td class="border border-slate-400 px-1 py-1 text-center font-mono font-bold">${n.id}</td>
+                <td class="border border-slate-400 px-1 py-1 font-semibold">${n.rank}${n.name}</td>
+                <td class="border border-slate-400 px-1 py-1 text-center font-mono">฿${rate.toLocaleString()}</td>
+                <td class="border border-slate-400 px-1 py-1 text-center font-mono">${stats.morning}</td>
+                <td class="border border-slate-400 px-1 py-1 text-center font-mono">${stats.afternoon}</td>
+                <td class="border border-slate-400 px-1 py-1 text-center font-mono">${stats.night}</td>
+                <td class="border border-slate-400 px-1 py-1 text-center font-mono">${stats.er}</td>
+                <td class="border border-slate-400 px-1 py-1 text-center font-mono">${stats.ward}</td>
+                <td class="border border-slate-400 px-1 py-1 text-center font-mono font-bold bg-slate-50">${stats.total}</td>
+                <td class="border border-slate-400 px-1 py-1 text-right font-mono font-bold bg-slate-50">฿${payout.toLocaleString()}</td>
+            `;
+            printBody.appendChild(tr);
+        });
+
+        document.getElementById('printCompGrandTotal').innerText = `฿${grandTotal.toLocaleString()} บาท`;
+    }
+
+    // System Startup Initializer
+    window.onload = function() {
+        populateStartNurseDropdown();
+        autoSchedule();
+        updateBadges();
+    }
+</script>
+</body>
+</html>
